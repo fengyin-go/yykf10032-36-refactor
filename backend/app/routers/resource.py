@@ -9,8 +9,15 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
+from app.schemas_actions import (
+    ActionReceiptOpenResult,
+    ReceiptOpenPayload,
+    ReceiptWithdrawPayload,
+)
 from app.services import service_for
+from app.services.action_context import ActionContext
 from app.services.data_flow import DATA_FLOWS
+from app.services.receipts import public_receipt, receipts, valid_ref
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -58,7 +65,7 @@ def export_entries(
     items, _ = service.list_entries(
         filters=filters, keyword=keyword, status=status, page=1, size=1_000_000)
     output = io.StringIO()
-    output.write("\ufeff")
+    output.write("﻿")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["id", *service.LIST_FIELDS, "status"])
     for item in items:
@@ -95,40 +102,14 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
-    return ActionResult(ok=entry is not None, message=message, entry=entry)
-
-
-# ======== 跨模块数据流接口 ========
-
-@router.get("/data-flows", response_model=list[dict])
-def list_data_flows() -> list[dict[str, Any]]:
-    """列出所有跨模块数据流定义。"""
-    return [
-        {"key": key, "name": flow["name"], "desc": flow["desc"],
-         "source": flow["source"], "target": flow["target"]}
-        for key, flow in DATA_FLOWS.items()
-    ]
-
-
-@router.get("/data-flows/{flow_key}", response_model=dict)
-def get_data_flow(flow_key: str) -> dict[str, Any]:
-    """查看单条数据流的详情。"""
-    flow = DATA_FLOWS.get(flow_key)
-    if flow is None:
-        raise HTTPException(status_code=404, detail=f"数据流 {flow_key} 不存在")
-    return {"key": flow_key, "name": flow["name"], "desc": flow["desc"],
-            "source": flow["source"], "target": flow["target"]}
-
-
-@router.post("/data-flows/{flow_key}/dry-run", response_model=ActionResult)
-def dry_run_data_flow(flow_key: str, payload: dict[str, Any]) -> ActionResult:
-    """对指定数据流执行干跑（不修改 store，仅返回理论结果描述）。"""
-    flow = DATA_FLOWS.get(flow_key)
-    if flow is None:
-        return ActionResult(ok=False, message=f"数据流 {flow_key} 不存在")
+    context = ActionContext.from_payload(
+        module, payload.action,
+        payload.model_dump(exclude_none=True, exclude={"simulate_write_failure"}) |
+        ({"simulate_write_failure": True} if payload.simulate_write_failure else {}))
+    entry, message, receipt = service.perform_action(entry_id, payload.action, context)
     return ActionResult(
-        ok=True,
-        message=f"数据流「{flow['name']}」干跑完成：{flow['desc']}",
-        entry={"source_module": flow["source"], "target_module": flow["target"],
-               "input_entity_id": payload.get("entry_id")})
+        ok=entry is not None,
+        message=message,
+        entry=entry,
+        receipt=public_receipt(receipt) if receipt is not None else None,
+    )

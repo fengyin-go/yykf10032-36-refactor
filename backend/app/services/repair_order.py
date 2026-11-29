@@ -1,10 +1,13 @@
 """维修派单领域服务：完工后自动更新配件数量和关联故障状态。"""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.services.base import BaseModuleService
 from app.services.data_flow import run_all_flows_for_module
+
+if TYPE_CHECKING:  # pragma: no cover
+    from app.services.action_context import ActionContext
 
 
 class RepairOrderService(BaseModuleService):
@@ -17,8 +20,13 @@ class RepairOrderService(BaseModuleService):
     ACTION_RULES = {"接单维修": "维修中", "申请配件": "待接单", "完工汇报": "已完工"}
     NEGATIVE_ACTIONS = ["申请配件"]
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        entry, message = super().run_action(entry_id, action)
+    def run_action_with_context(
+        self,
+        entry_id: int,
+        action: str,
+        context: "ActionContext | None",
+    ) -> tuple[dict[str, Any] | None, str]:
+        entry, message = super().run_action_with_context(entry_id, action, context)
         if entry is not None and action == "完工汇报":
             downstream = run_all_flows_for_module(self.MODULE, entry)
             if downstream:

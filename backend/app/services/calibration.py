@@ -1,10 +1,13 @@
 """设备校准领域服务：校准过期时自动更新保养记录保养状态。"""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.services.base import BaseModuleService
 from app.services.data_flow import run_all_flows_for_module
+
+if TYPE_CHECKING:  # pragma: no cover
+    from app.services.action_context import ActionContext
 
 
 class CalibrationService(BaseModuleService):
@@ -17,8 +20,13 @@ class CalibrationService(BaseModuleService):
     ACTION_RULES = {"确认校准": "已确认", "安排复校": "待确认", "标记过期": "已过期"}
     NEGATIVE_ACTIONS = ["标记过期", "安排复校"]
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        entry, message = super().run_action(entry_id, action)
+    def run_action_with_context(
+        self,
+        entry_id: int,
+        action: str,
+        context: "ActionContext | None",
+    ) -> tuple[dict[str, Any] | None, str]:
+        entry, message = super().run_action_with_context(entry_id, action, context)
         if entry is not None and action == "标记过期":
             downstream = run_all_flows_for_module(self.MODULE, entry)
             if downstream:

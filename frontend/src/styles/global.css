@@ -79,3 +79,18 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .flow-item:last-child { border-bottom: none; }
 .flow-direction { font-weight: 600; min-width: 180px; color: var(--brand); }
 .flow-desc { color: var(--muted); }
+
+/* 跨工作台动作回执 */
+.receipt-panel { margin: 12px 0; padding: 10px 14px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+.receipt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.receipt-hint { color: var(--muted); font-size: 12px; }
+.receipt-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.receipt-item { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #f0f2f5; font-size: 13px; }
+.receipt-item:last-child { border-bottom: none; }
+.receipt-action { font-weight: 600; min-width: 96px; }
+.receipt-status { color: var(--muted); flex: 1; }
+.receipt-detail { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.receipt-detail dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 0 0 8px; }
+.receipt-detail dt { font-size: 12px; color: var(--muted); }
+.receipt-detail dd { margin: 0; font-size: 13px; }
+.receipt-message { color: var(--muted); font-size: 12px; margin: 0 0 8px; }

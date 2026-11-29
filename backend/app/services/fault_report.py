@@ -1,10 +1,17 @@
-"""故障上报领域服务：确认故障后自动生成维修派单。"""
+"""故障上报领域服务：确认故障后自动生成维修派单。
+
+确认故障可从故障上报工作台发起，也可带着巡检审核回执接续办理；
+只确认真实写入且未撤回的草稿，确认有效时按原格式派出维修单。
+"""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from app.services import action_context
 from app.services.base import BaseModuleService
-from app.services.data_flow import run_all_flows_for_module
+
+if TYPE_CHECKING:  # pragma: no cover
+    from app.services.action_context import ActionContext
 
 
 class FaultReportService(BaseModuleService):
@@ -17,10 +24,19 @@ class FaultReportService(BaseModuleService):
     ACTION_RULES = {"确认故障": "已确认", "升级等级": "待确认", "标记修复": "已修复"}
     NEGATIVE_ACTIONS = ["升级等级"]
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        entry, message = super().run_action(entry_id, action)
-        if entry is not None and action == "确认故障":
-            downstream = run_all_flows_for_module(self.MODULE, entry)
-            if downstream:
-                message += f"，已联动触发{len(downstream)}条跨模块数据流"
+    def run_action_with_context(
+        self,
+        entry_id: int,
+        action: str,
+        context: "ActionContext | None",
+    ) -> tuple[dict[str, Any] | None, str]:
+        entry, message, _ = action_context.dispatch(self, entry_id, action, context)
         return entry, message
+
+    def perform_action(
+        self,
+        entry_id: int,
+        action: str,
+        context: "ActionContext | None",
+    ) -> tuple[dict[str, Any] | None, str, dict[str, Any] | None]:
+        return action_context.dispatch(self, entry_id, action, context)
